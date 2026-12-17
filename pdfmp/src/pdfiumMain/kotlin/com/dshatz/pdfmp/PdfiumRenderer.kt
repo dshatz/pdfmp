@@ -73,7 +73,7 @@ abstract class PdfiumRenderer: AutoCloseable, IPDfRenderer {
      * Runs [block] with the page open. pdfium keeps the parsed content and decoded images of every open page,
      * so once no render uses a page any more, only the [MAX_IDLE_OPEN_PAGES] most recently used stay open.
      */
-    private suspend fun <T> withPage(pageIndex: Int, block: suspend (PageHandle) -> T): T {
+    private suspend fun <T> withPage(pageIndex: Int, block: suspend (PageHandle) -> T): T = whileInUse {
         val page = pageOpenMutex.withLock {
             // Re-insert so pageHandleCache stays ordered from least to most recently used.
             val handle = pageHandleCache.remove(pageIndex) ?: openPageWhenAvailable(pageIndex) ?: error(
@@ -84,7 +84,7 @@ abstract class PdfiumRenderer: AutoCloseable, IPDfRenderer {
             handle
         }
         try {
-            return block(page)
+            block(page)
         } finally {
             // No suspension here, so this also runs to completion for cancelled renders.
             val users = pageUsers.getValue(pageIndex) - 1
@@ -92,6 +92,12 @@ abstract class PdfiumRenderer: AutoCloseable, IPDfRenderer {
             closeIdlePages()
         }
     }
+
+    /**
+     * Runs [block], which uses the document. Where a cancelled call keeps running (native), the document must stay
+     * open until [block] returns even if the renderer is closed meanwhile, e.g. while waiting for a read.
+     */
+    protected open suspend fun <T> whileInUse(block: suspend () -> T): T = block()
 
     private fun closeIdlePages() {
         val idle = pageHandleCache.keys.filter { it !in pageUsers } // least recently used first
