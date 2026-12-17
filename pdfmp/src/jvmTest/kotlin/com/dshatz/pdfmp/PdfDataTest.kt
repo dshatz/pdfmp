@@ -107,6 +107,14 @@ val PdfDataTest by testSuite {
         shouldOpenSample(PdfData.fromStream(FileInputStream(sampleFile())))
     }
 
+    test("file stream from its position, e.g. a document inside another file") {
+        val file = File.createTempFile("prefixed", ".bin").apply {
+            writeBytes(ByteArray(1000) + sampleBytes)
+            deleteOnExit()
+        }
+        shouldOpenSample(PdfData.fromStream(FileInputStream(file).apply { skip(1000) }))
+    }
+
     test("other stream, from a temporary copy") {
         shouldOpenSample(PdfData.fromStream(ByteArrayInputStream(sampleBytes)))
     }

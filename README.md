@@ -152,8 +152,8 @@ state.zoomBy(zoomFactor = 1.25f, centroid = Offset(x, y))
 | Loading from path              | ✅        | `PdfData.file`, read in place. On the web, a URL relative to the page (there is no file system).                  |
 | Loading from compose resources | ✅        | `PdfData.uri(Res.getUri(…))`, read in place where possible (temporary copy for desktop jars and compressed Android assets).     |
 | Loading from URL               | ✅        | `PdfData.url`: downloads only the parts needed (range requests), else the whole file. Needs CORS on the web.                    |
-| Loading from content URI       | ✅        | Android: `PdfData.uri("content://…")`, e.g. from the system file picker.                                                        |
-| Loading from stream            | ✅        | JVM and Android: `PdfData.fromStream`. File streams are read in place, others copied to a temporary file.                       |
+| Loading from content URI       | ✅        | Android: `PdfData.uri("content://…")`, e.g. from the system file picker. Memory-mapped and read in place when backed by a file. |
+| Loading from stream            | ✅        | JVM and Android: `PdfData.fromStream`. File streams are memory-mapped and read in place, others copied to a temporary file.     |
 | Loading from browser file      | ✅        | Web: `PdfData.fromBlob`, e.g. from `<input type="file">`. Only the parts needed are read.                                       |
 | Custom sources                 | ✅        | `PdfData.randomAccess` with your own `PdfRandomAccess`. Only the parts needed are read.                                         |
 | Zooming and scrolling          | ✅        | Loading the high-res image is debounced by 100ms. On desktop, horizontal scrolling can only be done with Shift+Vertical scroll. |

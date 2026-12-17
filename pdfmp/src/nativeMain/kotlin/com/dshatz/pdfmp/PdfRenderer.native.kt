@@ -36,9 +36,12 @@ actual class PdfRenderer: PdfiumRenderer {
 
     private val customSource: CustomPdfSourceAdapter?
     private val source: PdfSource?
+    private val memory: ByteBuffer?
+
     actual constructor(source: PdfSource) {
         this.source = source
         this.customSource = null
+        this.memory = null
         if (source is PdfSource.PdfBytes) {
             pinnedData = source.bytes.pin()
         }
@@ -47,6 +50,14 @@ actual class PdfRenderer: PdfiumRenderer {
     actual constructor(source: CustomPdfSourceAdapter) {
         this.customSource = source
         this.source = null
+        this.memory = null
+    }
+
+    actual constructor(memory: ByteBuffer) {
+        // Borrowed for this call only when it comes through JNI.
+        this.memory = memory.retain()
+        this.source = null
+        this.customSource = null
     }
 
     private var pinnedData: Pinned<ByteArray>? = null
@@ -64,6 +75,7 @@ actual class PdfRenderer: PdfiumRenderer {
 
     private suspend fun createDocumentHandle(): DocHandle {
         val handle: DocHandle? = when (val src = source) {
+            null -> memory?.let { Pdfium.LoadMemDocument(DataPointer(it.address), it.capacity.toInt(), null) }
             is PdfSource.PdfBytes -> {
                 Pdfium.LoadMemDocument(DataPointer(pinnedData!!), pinnedData!!.get().size, null)
             }
@@ -72,7 +84,6 @@ actual class PdfRenderer: PdfiumRenderer {
                     Pdfium.LoadDocument(src.path.toString(), null)
                 } else throw FileError()
             }
-            null -> null
         }
 
         if (handle == null) {
@@ -202,6 +213,7 @@ actual class PdfRenderer: PdfiumRenderer {
             }
             progressive?.destroy()
             pinnedData?.unpin()
+            memory?.release()
             source?.dispose()
             customSource?.close()
         }.onFailure {
