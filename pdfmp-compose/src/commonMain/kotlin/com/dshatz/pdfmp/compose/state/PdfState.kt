@@ -31,6 +31,7 @@ import com.dshatz.pdfmp.PdfTile
 import com.dshatz.pdfmp.TileKey
 import com.dshatz.pdfmp.compose.platformModifier.rememberPlatformContext
 import com.dshatz.pdfmp.d
+import com.dshatz.pdfmp.e
 import com.dshatz.pdfmp.imagebuffer.ImageBuffer
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -151,8 +152,9 @@ class PdfState(
     private val error: MutableState<Throwable?> = mutableStateOf(null)
 
     /** The document could not be opened, before its renderer existed (e.g. the server was unreachable). */
-    internal fun failOpening(e: Throwable) {
-        error.value = e
+    internal fun failOpening(cause: Throwable) {
+        e("Failed to open document", cause)
+        error.value = cause
     }
 
     private val _displayState = derivedStateOf {
@@ -710,8 +712,7 @@ class PdfState(
         closing = false
         try {
             runCatching { renderer.openDocument().getOrThrow() }.onFailure {
-                d("Failed to open document: $it")
-                this@PdfState.error.value = it
+                failOpening(it)
             }.onSuccess {
                 error.value = null
                 initPages(renderer).getOrThrow()
