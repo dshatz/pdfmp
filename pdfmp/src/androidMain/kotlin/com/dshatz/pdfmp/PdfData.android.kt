@@ -16,30 +16,30 @@ actual val noPlatformContext: PlatformContext? = null
 
 /**
  * `content:` (e.g. from the system file picker) and `file:///android_asset/` (e.g. Compose resources), read in place
- * through their file descriptor when they have one, otherwise from a temporary copy.
+ * by mapping their file descriptor when it can be, otherwise from a temporary copy.
  */
 internal actual suspend fun platformUriData(uri: String, context: PlatformContext): PdfData? = when {
     uri.startsWith("content:", ignoreCase = true) -> withContext(Dispatchers.IO) {
         val descriptor = context.contentResolver.openAssetFileDescriptor(Uri.parse(uri), "r")
             ?: error("Could not open $uri")
-        descriptor.randomAccessOrNull() ?: temporaryCopy(descriptor.createInputStream())
+        descriptor.mappedOrCopy()
     }
     uri.startsWith(ANDROID_ASSET, ignoreCase = true) -> withContext(Dispatchers.IO) {
         val path = fileUriPath(uri).removePrefix("/android_asset/")
         // Compressed assets have no file descriptor.
         val descriptor = try { context.assets.openFd(path) } catch (_: FileNotFoundException) { null }
-        descriptor?.randomAccessOrNull() ?: temporaryCopy(context.assets.open(path))
+        descriptor?.mappedOrCopy() ?: temporaryCopy(context.assets.open(path))
     }
     else -> null
 }
 
 private const val ANDROID_ASSET = "file:///android_asset/"
 
-/** Null if the length is unknown, e.g. for a pipe. */
-private fun AssetFileDescriptor.randomAccessOrNull(): PdfData? {
-    if (length == AssetFileDescriptor.UNKNOWN_LENGTH) return null
+/** The length is unknown for e.g. a pipe, which can't be mapped. */
+private suspend fun AssetFileDescriptor.mappedOrCopy(): PdfData {
     val stream = createInputStream()
-    return PdfData.randomAccess(FileChannelRandomAccess(stream.channel, startOffset, length, this))
+    val mapped = if (length == AssetFileDescriptor.UNKNOWN_LENGTH) null else stream.mappedOrNull(startOffset, length)
+    return mapped ?: temporaryCopy(stream)
 }
 
 internal actual object PdfHttp {

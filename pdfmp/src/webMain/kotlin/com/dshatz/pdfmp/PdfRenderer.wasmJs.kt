@@ -41,6 +41,8 @@ actual class PdfRenderer: PdfiumRenderer {
         this.customSource = null
     }
 
+    actual constructor(memory: ByteBuffer) : this(PdfSource.PdfBytes(memory.byteArray))
+
     private val skikoWasm: CompletableDeferred<JsAny> = CompletableDeferred()
 
     init {
