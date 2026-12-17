@@ -174,6 +174,44 @@ val PdfDataTest by testSuite {
         synchronized(events) { events.last() shouldBe "close" }
     }
 
+    test("closing while a page waits for a read") {
+        InitLib.init()
+        var gated = false
+        val reading = CompletableDeferred<Unit>()
+        val gate = CompletableDeferred<Unit>()
+        val closed = CompletableDeferred<Unit>()
+        val source = object : PdfRandomAccess {
+            override suspend fun length() = sampleBytes.size.toLong()
+            override suspend fun read(position: Long, destination: ByteArray, offset: Int, length: Int) {
+                if (gated) {
+                    reading.complete(Unit)
+                    withContext(NonCancellable) { gate.await() }
+                }
+                sampleBytes.copyInto(destination, offset, position.toInt(), position.toInt() + length)
+            }
+            override fun close() {
+                closed.complete(Unit)
+            }
+        }
+        val renderer = PdfData.randomAccess(source).createRenderer(noPlatformContext!!)
+        withContext(Dispatchers.Default) {
+            withTimeout(10_000) {
+                renderer.openDocument().getOrThrow()
+                gated = true
+                // Like PdfState when the view is removed while a page's data is still being read.
+                val ratio = async { renderer.getPageRatio(8) }
+                reading.await()
+                ratio.cancel()
+                renderer.close()
+                delay(300)
+                gate.complete(Unit)
+                closed.await()
+            }
+            // Give a use-after-free in the native loop time to crash the JVM.
+            delay(500)
+        }
+    }
+
     test("file URI paths") {
         fileUriPath("file:/tmp/a.pdf") shouldBe "/tmp/a.pdf"
         fileUriPath("file:///tmp/a.pdf") shouldBe "/tmp/a.pdf"

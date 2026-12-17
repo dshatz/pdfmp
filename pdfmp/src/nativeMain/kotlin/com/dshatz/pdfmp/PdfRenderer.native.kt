@@ -88,11 +88,8 @@ actual class PdfRenderer: PdfiumRenderer {
     actual override suspend fun openDocument(): Result<Unit> {
         return runCatching {
             d("Source: $source")
-            users.incrementAndFetch()
-            try {
+            whileInUse {
                 if (customSource != null) openProgressive(customSource) else doc = initFormFill(createDocumentHandle())
-            } finally {
-                endUse()
             }
         }.onFailure {
             it.printStackTrace()
@@ -181,8 +178,17 @@ actual class PdfRenderer: PdfiumRenderer {
         Pdfium.ClosePage(this)
     }
 
-    /** 1 until [close], plus 1 while opening: a cancelled open keeps running natively, so it may outlive [close]. */
+    /** 1 until [close], plus 1 per call using the document: a cancelled call keeps running natively, so it may outlive [close]. */
     private val users = AtomicInt(1)
+
+    override suspend fun <T> whileInUse(block: suspend () -> T): T {
+        users.incrementAndFetch()
+        try {
+            return block()
+        } finally {
+            endUse()
+        }
+    }
 
     private fun endUse() {
         if (users.decrementAndFetch() == 0) release()
