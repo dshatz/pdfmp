@@ -34,7 +34,7 @@ abstract class PdfData internal constructor() {
         /**
          * A document at [uri], read in place where possible:
          * - `http:` and `https:` (see [url]);
-         * - `file:`;
+         * - `file:`, or a file path without a scheme;
          * - Android: `content:` and `file:///android_asset/`;
          * - JVM: `jar:`;
          * - web: URLs relative to the page.
@@ -79,6 +79,7 @@ internal data class UriData(private val uri: String) : PdfData() {
             "http", "https" -> url(uri)
             else -> platformUriData(uri, context) ?: when {
                 uri.startsWith("file:", ignoreCase = true) -> file(Path(fileUriPath(uri)))
+                !hasScheme(uri) -> file(Path(uri))
                 else -> error("Unsupported URI: $uri")
             }
         }
@@ -88,6 +89,11 @@ internal data class UriData(private val uri: String) : PdfData() {
 
 /** [PdfData] for the URI schemes specific to this platform, or null to handle [uri] as a common one. */
 internal expect suspend fun platformUriData(uri: String, context: PlatformContext): PdfData?
+
+/** Whether [uri] starts with a URI scheme. A single letter is a Windows drive (`C:\doc.pdf`), not a scheme. */
+internal fun hasScheme(uri: String): Boolean = SCHEME.containsMatchIn(uri)
+
+private val SCHEME = Regex("^[a-zA-Z][a-zA-Z0-9+.-]+:")
 
 /** The path of a `file:` URI: `file:/a`, `file:///a` and `file://localhost/a` are all `/a`. */
 internal fun fileUriPath(uri: String): String {
