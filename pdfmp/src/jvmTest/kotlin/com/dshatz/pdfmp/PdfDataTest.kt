@@ -94,6 +94,17 @@ val PdfDataTest by testSuite {
         shouldOpenSample(PdfData.uri(sampleFile().toURI().toString()))
     }
 
+    test("file path without a scheme as URI") {
+        shouldOpenSample(PdfData.uri(sampleFile().absolutePath))
+    }
+
+    test("URI schemes") {
+        hasScheme("file:/a.pdf") shouldBe true
+        hasScheme("content://provider/1") shouldBe true
+        hasScheme("/home/user/a.pdf") shouldBe false
+        hasScheme("C:\\Users\\a.pdf") shouldBe false
+    }
+
     test("jar URI, e.g. a Compose resource in a desktop app") {
         val jar = File.createTempFile("resources", ".jar").apply { deleteOnExit() }
         JarOutputStream(jar.outputStream()).use {

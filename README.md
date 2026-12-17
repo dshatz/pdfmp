@@ -74,6 +74,7 @@ PdfData.file(Path("/path/to/doc.pdf"))                // local file, read in pla
 PdfData.url("https://example.com/doc.pdf")            // HTTP range requests, or a full download if unsupported
 PdfData.uri(Res.getUri("files/doc.pdf"))              // Compose resources, read in place where possible
 PdfData.uri("content://...")                          // Android: e.g. from the system file picker
+PdfData.uri("/path/to/doc.pdf")                       // file: URIs and plain file paths work too
 PdfData.fromStream(inputStream)                       // JVM and Android
 PdfData.fromBlob(file)                                // web: <input type="file">, drag and drop
 PdfData.randomAccess(mySource)                        // anything else, see PdfRandomAccess
